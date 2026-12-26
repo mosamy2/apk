@@ -1,19 +1,28 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - name: Version number
+        run: |
+          echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
       - run: npm install
       - run: node build.mjs
       - run: npx cap add android
@@ -31,18 +40,82 @@ jobs:
           cp audio/boy_alerts.mp3 audio/girl_alerts.mp3 audio/fx_soft.mp3 android/app/src/main/res/raw/
           mkdir -p android/app/src/main/res/drawable
           cp tools/ic_stat_tk.xml android/app/src/main/res/drawable/
+      - name: In-app updater (plugin, install permission, version number)
+        run: |
+          set -e
+          JAVA_DIR=android/app/src/main/java/com/tasbeeh/kids
+          test -f "$JAVA_DIR/MainActivity.java"
+          cp native/MainActivity.java native/UpdaterPlugin.java "$JAVA_DIR/"
+          sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><application#' android/app/src/main/AndroidManifest.xml
+          grep -q 'cache-path' android/app/src/main/res/xml/file_paths.xml
+          sed -i "s/versionCode 1$/versionCode $VERSION_CODE/; s/versionName \"1.0\"$/versionName \"$VERSION_NAME\"/" android/app/build.gradle
+          grep -q "versionCode $VERSION_CODE" android/app/build.gradle
+          grep -q "versionName \"$VERSION_NAME\"" android/app/build.gradle
+      - name: Fixed signing key (needed so updates install over the old version)
+        run: |
+          set -e
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            KS_FILE="$PWD/keystore/tasbeeh-kids.p12"; KS_PASS="$KEYSTORE_PASSWORD"
+          elif [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Test build on a branch: signing with a throwaway key to check the signing setup."
+            KS_FILE="$RUNNER_TEMP/test.p12"; KS_PASS="test-$GITHUB_RUN_ID"
+            keytool -genkeypair -keystore "$KS_FILE" -storetype PKCS12 -alias tasbeeh -keyalg RSA -keysize 2048 -validity 3650 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Test"
+          else
+            echo "::warning::KEYSTORE_PASSWORD secret is missing. This APK gets a random key, so it cannot update an installed copy, and the in-app update stays off."
+            exit 0
+          fi
+          echo "::add-mask::$KS_PASS"
+          keytool -list -keystore "$KS_FILE" -storetype PKCS12 -storepass "$KS_PASS" > /dev/null
+          { echo "KS_FILE=$KS_FILE"; echo "KS_PASS=$KS_PASS"; } >> "$GITHUB_ENV"
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv('KS_FILE'))
+                      storeType 'pkcs12'
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias 'tasbeeh'
+                      keyPassword System.getenv('KS_PASS')
+                  }
+              }
+          }
+          EOF
       - run: npx cap sync android
       - name: Build debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Check the APK
+        run: |
+          set -e
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" | head -1 | tee badging.txt
+          grep -q "name='com.tasbeeh.kids' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" badging.txt
+          "$BT/aapt2" dump permissions "$APK" | grep -q REQUEST_INSTALL_PACKAGES
+          unzip -l "$APK" | grep -q 'assets/public/Update.html'
+          unzip -l "$APK" | grep -q 'assets/public/tkupdate.js'
+          unzip -l "$APK" | grep -q 'assets/public/fonts/fonts.css'
+          "$BT/apksigner" verify --print-certs "$APK" | tee signer.txt
+          if [ -n "$KEYSTORE_PASSWORD" ]; then grep -qi 'SHA-256 digest: 3e4bd38df743ac55467b13a1cc81ea93503308' signer.txt; fi
+          if [ -n "$KS_FILE" ]; then grep -q 'certificate DN: CN=' signer.txt; ! grep -q 'CN=Android Debug' signer.txt; fi
       - uses: actions/upload-artifact@v4
         with:
           name: tasbeeh-kids-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -e
           cp android/app/build/outputs/apk/debug/app-debug.apk tasbeeh-kids.apk
+          FILES="tasbeeh-kids.apk"
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            SIZE=$(stat -c %s tasbeeh-kids.apk)
+            printf '{"code":%s,"name":"%s","size":%s,"url":"https://github.com/mosamy2/apk/releases/latest/download/tasbeeh-kids.apk"}\n' "$VERSION_CODE" "$VERSION_NAME" "$SIZE" > version.json
+            cat version.json
+            FILES="$FILES version.json"
+          fi
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest tasbeeh-kids.apk --title "سبحة الأبطال - APK" --notes "نزّل ملف tasbeeh-kids.apk وثبّته على الموبايل."
+          gh release create latest $FILES --title "سبحة الأبطال - $VERSION_NAME" --notes "نزّل ملف tasbeeh-kids.apk وثبّته على الموبايل. النسخة $VERSION_NAME"

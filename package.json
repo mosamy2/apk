@@ -11,6 +11,7 @@
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/local-notifications": "^7.0.0",
+    "@fontsource/noto-sans-arabic": "^5.3.1",
     "three": "^0.187.0"
   }
 }

@@ -9,7 +9,21 @@ const CAPJS = 'node_modules/@capacitor/core/dist/capacitor.js';
 if (fs.existsSync(CAPJS)) fs.copyFileSync(CAPJS, path.join(OUT, 'capacitor.js')); // gives window.Capacitor.registerPlugin on the phone
 const G3 = /^Main/;
 for (const [src, dst] of [['node_modules/three/build/three.module.js', 'three.module.js'], ['node_modules/three/build/three.core.js', 'three.core.js'], ['tools/garden3d.js', 'garden3d.js']]) if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, dst)); // 3D garden (loaded lazily by the Main pages)
-for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'tkstore.js']) if (fs.existsSync('tools/' + f)) fs.copyFileSync('tools/' + f, path.join(OUT, f));
+for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'tkstore.js', 'tkupdate.js']) if (fs.existsSync('tools/' + f)) fs.copyFileSync('tools/' + f, path.join(OUT, f));
+/* Arabic font bundled in the app, so it shows without internet (was loaded from Google Fonts) */
+const FONT_DIR = 'node_modules/@fontsource/noto-sans-arabic/files';
+let FONT_LINK = '';
+if (fs.existsSync(FONT_DIR)) {
+  fs.mkdirSync(path.join(OUT, 'fonts'), { recursive: true });
+  let css = '';
+  for (const wt of [400, 600, 700]) for (const [sub, range] of [['arabic', 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC'], ['latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD']]) {
+    const f = `noto-sans-arabic-${sub}-${wt}-normal.woff2`;
+    fs.copyFileSync(path.join(FONT_DIR, f), path.join(OUT, 'fonts', f));
+    css += `@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-display:swap;font-weight:${wt};src:url(${f}) format('woff2');unicode-range:${range}}\n`;
+  }
+  fs.writeFileSync(path.join(OUT, 'fonts', 'fonts.css'), css);
+  FONT_LINK = '<link rel="stylesheet" href="fonts/fonts.css">';
+}
 const TKA = { boy: {}, girl: {}, husary: {}, fx: {} };
 if (fs.existsSync('audio')) {
   fs.mkdirSync(path.join(OUT, 'audio'), { recursive: true });
@@ -54,7 +68,8 @@ for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
   const html = fs.readFileSync(path.join(SRC, file), 'utf8');
   const title = (html.match(/<title>([^<]*)<\/title>/) || [, 'سبحة الأبطال'])[1];
   const xdc = html.match(/<x-dc>([\s\S]*?)<\/x-dc>/)[1];
-  const helmet = (xdc.match(/<helmet>([\s\S]*?)<\/helmet>/) || [, ''])[1];
+  let helmet = (xdc.match(/<helmet>([\s\S]*?)<\/helmet>/) || [, ''])[1];
+  if (FONT_LINK) helmet = helmet.replace(/<link[^>]*fonts\.googleapis\.com\/css2\?family=Noto\+Sans\+Arabic[^>]*>/g, FONT_LINK);
   const tpl = fix(xdc.replace(/<helmet>[\s\S]*?<\/helmet>/, ''));
   const script = html.match(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/)[1];
   const props = JSON.parse(html.match(/data-props='([^']*)'/)[1]);
@@ -68,6 +83,7 @@ for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
 <link rel="manifest" href="manifest.webmanifest">
 ${fs.existsSync(path.join(OUT, 'capacitor.js')) ? '<script src="capacitor.js"></script>' : ''}
 <script src="tkstore.js"></script>
+<script src="tkupdate.js"></script>
 <script>window.TK_AUDIO=${JSON.stringify(TKA)};window.TK_TIMES=${JSON.stringify(TKT)};</script>
 <title>${title}</title>
 <style>html,body{margin:0;height:100%;overflow-x:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}#stage{position:absolute;overflow:hidden}</style>

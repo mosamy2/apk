@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تحديث مطلوب</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes bobDown{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+@keyframes rise{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#DFF3FF;font-family:'Noto Sans Arabic',Arial,sans-serif;color:#1F2A5A;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;padding:0 24px">
+<div style="margin-top:56px;display:flex;align-items:center;gap:10px"><svg width="40" height="40" viewBox="0 0 64 64" role="img" aria-label="شعار سبحة الأبطال"><rect width="64" height="64" rx="16" fill="#FFE08A"/><circle cx="32" cy="10" r="4.6" fill="#7B5CFF" stroke="#fff" stroke-width="1"/><circle cx="51.1" cy="21" r="4.6" fill="#20B2A6" stroke="#fff" stroke-width="1"/><circle cx="51.1" cy="43" r="4.6" fill="#7B5CFF" stroke="#fff" stroke-width="1"/><circle cx="32" cy="54" r="4.6" fill="#20B2A6" stroke="#fff" stroke-width="1"/><circle cx="12.9" cy="43" r="4.6" fill="#7B5CFF" stroke="#fff" stroke-width="1"/><circle cx="12.9" cy="21" r="4.6" fill="#20B2A6" stroke="#fff" stroke-width="1"/><path d="M32 18l4.4 9.6 10.4 1.2-7.8 7 2.2 10.2L32 40.4l-9.2 5.6 2.2-10.2-7.8-7 10.4-1.2z" fill="#FF8A3D" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><b style="font-size:18px;color:#4E32D0">سبحة الأبطال</b></div>
+<div style="margin-top:34px;width:120px;height:120px;border-radius:60px;background:#FF8A3D;box-shadow:0 5px 0 #D86A1F;display:flex;align-items:center;justify-content:center;animation:rise .6s ease-out both"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="animation:bobDown 1.6s ease-in-out infinite"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></div>
+<div style="margin-top:22px;font-size:26px;font-weight:700;text-align:center">{{title}}</div>
+<div style="margin-top:8px;font-size:15px;font-weight:600;line-height:1.7;text-align:center;color:#44507F;white-space:pre-line">{{sub}}</div>
+<sc-if value="{{hasVers}}" hint-placeholder-val="{{ true }}"><div style="margin-top:22px;width:100%;box-sizing:border-box;background:#fff;border-radius:22px;padding:16px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:700">
+<div style="text-align:center"><div style="font-size:12px;color:#44507F;font-weight:600">الحالي</div><div>{{curName}}</div></div>
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+<div style="text-align:center"><div style="font-size:12px;color:#44507F;font-weight:600">الجديد</div><div style="color:#0F6E66">{{nextName}}</div></div>
+</div></sc-if>
+<sc-if value="{{showBar}}" hint-placeholder-val="{{ false }}"><div style="margin-top:22px;width:100%;height:18px;border-radius:9px;background:#fff;border:2px solid #C9D3F0;box-sizing:border-box;overflow:hidden"><div style="{{barStyle}}"></div></div></sc-if>
+<div style="margin-top:10px;min-height:44px;font-size:14px;font-weight:700;text-align:center;color:{{msgColor}};white-space:pre-line">{{status}}</div>
+<sc-if value="{{hasBtn}}" hint-placeholder-val="{{ true }}"><button onClick="{{act}}" style="{{btnStyle}}">{{btnText}}</button></sc-if>
+<sc-if value="{{hasLink}}" hint-placeholder-val="{{ false }}"><a href="{{apkUrl}}" target="_blank" style="margin-top:14px;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#1F2A5A;text-decoration:underline">تنزيل التطبيق من المتصفح</a></sc-if>
+<div style="position:absolute;bottom:14px;left:24px;right:24px;font-size:12px;font-weight:600;color:#44507F;text-align:center">التحديث بيتحمّل ويتثبّت من داخل التطبيق، وبياناتكم ونجوم الأطفال بتفضل زي ما هي</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) {
+super(p);
+this.state = { st: 'checking', pct: 0, cur: null, next: null, err: '' };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.resumed(); });
+setTimeout(() => this.refresh(true), 0);
+}
+ar(n) { return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]); }
+leave() { window.location.replace('Start.html?skip=1'); }
+refresh(force) {
+const U = window.TKU;
+if (!U || !U.native()) { this.leave(); return; }
+this.setState({ st: 'checking', err: '' });
+U.check(force).then((s) => {
+if (!s.need) { this.leave(); return; }
+this.setState({ st: 'need', cur: s.cur, next: s.next });
+});
+}
+resumed() {
+const st = this.state.st;
+if (st === 'perm') { this.install(); return; }
+if (st === 'installing') { window.TKU.installed().then((c) => { if (c && this.state.next && c.code >= +this.state.next.code) this.leave(); else this.setState({ st: 'ready' }); }); }
+}
+download() {
+const U = window.TKU, P = U.plugin(), nx = this.state.next;
+if (!P || !nx) return;
+this.setState({ st: 'dl', pct: 0, err: '' });
+let h = null;
+try { const r = P.addListener && P.addListener('progress', (e) => { if (e && e.pct >= 0) this.setState({ pct: e.pct }); }); if (r && r.then) r.then((x) => { h = x; }); else h = r; } catch (e) {}
+P.download({ url: nx.url, minCode: +nx.code }).then((r) => {
+try { if (h && h.remove) h.remove(); } catch (e) {}
+if (r && r.sameKey === false) { this.setState({ st: 'key' }); return; }
+this.setState({ st: 'ready', pct: 100 });
+this.install();
+}, (e) => {
+try { if (h && h.remove) h.remove(); } catch (x) {}
+this.setState({ st: 'need', err: 'ما قدرناش نحمّل التحديث. اتأكد إن النت شغال وجرّب تاني.' });
+});
+}
+install() {
+const P = window.TKU.plugin();
+P.canInstall().then((r) => {
+if (!r || !r.value) { this.setState({ st: 'perm' }); return; }
+this.setState({ st: 'installing' });
+return P.install().catch(() => this.setState({ st: 'need', err: 'حصلت مشكلة في فتح التثبيت. جرّب تاني.' }));
+}, () => this.setState({ st: 'need' }));
+}
+renderVals() {
+const s = this.state, cur = s.cur, nx = s.next;
+const btnBase = 'margin-top:20px;width:100%;height:60px;border-radius:30px;border:0;font-size:19px;font-weight:700;color:#1F2A5A;box-shadow:0 5px 0 ';
+const on = btnBase + '#D86A1F;background:#FF8A3D', off = btnBase + '#9AA3C7;background:#C9D3F0';
+const sz = nx && nx.size ? ' · ' + this.ar((nx.size / 1048576).toFixed(1)).replace('.', '٫') + ' ميجابايت' : '';
+const M = {
+checking: ['جاري التأكد من التحديث', '', 'لحظة واحدة…', '', null],
+need: ['تحديث مطلوب', 'فيه نسخة جديدة من التطبيق.\nلازم تحدّثه الأول عشان يفتح.', s.err || ('حمّل التحديث دلوقتي' + sz), 'تحديث الآن', () => this.download()],
+dl: ['تحديث مطلوب', 'سيب التطبيق مفتوح لحد ما التحميل يخلص.', 'جاري التحميل… ' + this.ar(s.pct) + '٪', 'جاري التحميل…', null],
+ready: ['التحديث جاهز', 'اضغط «تثبيت» في الشاشة اللي هتظهر.', 'تم التحميل', 'تثبيت التحديث', () => this.install()],
+perm: ['خطوة واحدة', 'Android محتاج إذن عشان التطبيق يثبّت تحديثاته.\nفعّل «السماح من هذا المصدر» وارجع هنا.', 'الإذن مرة واحدة بس', 'فتح الإعدادات', () => window.TKU.plugin().openInstallSettings()],
+installing: ['جاري التثبيت', 'اضغط «تثبيت» أو «تحديث» في شاشة Android.\nالتطبيق هيقفل ويفتح بالنسخة الجديدة.', 'لو قفلت شاشة التثبيت، اضغط الزرار تاني', 'تثبيت التحديث', () => this.install()],
+key: ['محتاجين خطوة يدوية مرة واحدة', 'النسخة اللي عندك اتبنت بمفتاح قديم، فـ Android مش هيقبل التحديث فوقها.\nامسح التطبيق ونزّل النسخة الجديدة من الرابط.', 'المرة دي بس، بعد كده التحديث هيبقى تلقائي', '', null]
+}[s.st] || ['', '', '', '', null];
+return {
+title: M[0], sub: M[1], status: M[2],
+msgColor: s.err ? '#B3261E' : '#1F2A5A',
+hasVers: !!(cur && nx), curName: cur ? this.ar(cur.name || cur.code) : '', nextName: nx ? this.ar(nx.name || nx.code) : '',
+showBar: s.st === 'dl' || s.st === 'ready' || s.st === 'installing',
+barStyle: 'height:100%;border-radius:9px;transition:width .2s linear;width:' + (s.st === 'dl' ? Math.max(2, s.pct) : 100) + '%;background:' + (s.st === 'dl' ? '#20B2A6' : '#FFC93C'),
+hasBtn: !!M[3], btnText: M[3], btnStyle: M[4] ? on : off, act: () => { if (M[4]) M[4](); },
+hasLink: s.st === 'key', apkUrl: nx ? nx.url : '#'
+};
+}
+}
+</script>
+</body>
+</html>
